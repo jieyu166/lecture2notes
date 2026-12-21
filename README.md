@@ -652,7 +652,8 @@ l2n hub ./course-folder --subdirs --output index.html
   - `l2n review-prompt` 另列「筆記沒標出處、用詞也看不出用過」的備註頁，給驗收者逐頁判斷。
   - `l2n check note`（含 `check --all`）：講義有備註、筆記卻完全沒引用時發 `warn handout_notes`；
     另印 `handout_note_pages`／`handout_note_pages_cited` 兩個計數。只是警告，不擋交付：
-    重述投影片的備註本來就不必寫進筆記。
+    重述投影片的備註本來就不必寫進筆記；全部都不必補時，在 References 寫一行
+    「講義備註已讀（p.1–N），無需補充」即可消掉警告（超過 5 頁的範圍不算逐頁引用）。
   - `l2n bilingual` 的術語表也收備註裡的術語。
   - 需要 PyMuPDF（`pip install "lecture2notes[handout]"`）。講義是 PDF 卻沒裝時，check 與提示詞
     都會明說「備註沒讀到」，不當作沒有備註。

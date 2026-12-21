@@ -36,6 +36,9 @@ SPEAKER_NOTE_TITLE = "簡報者備註"
 #: look for. ``p.N`` is the PDF page, the same number the prompts print.
 CITATION_FORM = "講義備註 p.N"
 
+#: The line a note carries when it read the speaker notes and used none.
+ACK_FORM = "講義備註已讀（p.1–N），無需補充"
+
 INSTALL_HINT = "pip install lecture2notes[handout]  (PyMuPDF)"
 
 
@@ -182,6 +185,8 @@ def prompt_block(found: HandoutNotes, heading: str = "##") -> List[str]:
         "頁碼是 PDF 頁。" % (len(found.notes), len(found.pages)),
         "用到備註的內容時標出處「%s」；備註與投影片或口述不同時，數字以講義（含備註）為準，"
         "說法並列並標出處；寫著「未查證」「待確認」的備註不寫成事實。" % CITATION_FORM,
+        "備註都只是重述投影片、沒有要補的，在 References 寫一行「%s」，"
+        "讓 check 知道備註讀過了。" % ACK_FORM,
         "",
     ])
     for note in found.notes:
@@ -191,8 +196,13 @@ def prompt_block(found: HandoutNotes, heading: str = "##") -> List[str]:
     return out
 
 
+#: A cited range wider than this counts no page: a blanket line such as
+#: 「講義備註已讀（p.1–31），無需補充」 says the notes were read, not used.
+MAX_CITED_RANGE = 5
+
 #: ``p.11``, ``p11``, ``P. 11``, ``p.11–13``; a range counts every page in it.
-_PAGE = re.compile(r"[pP]\.?\s*(\d{1,4})(?:\s*[-–~～]\s*(?:[pP]\.?\s*)?(\d{1,4}))?")
+#: Not after a letter, so "step 3" or "group 2" next to 「備註」 is not a page.
+_PAGE = re.compile(r"(?<![A-Za-z])[pP]\.?\s*(\d{1,4})(?:\s*[-–~～]\s*(?:[pP]\.?\s*)?(\d{1,4}))?")
 _NOTE_WORD = re.compile(r"備註")
 #: How far around 「備註」 a page reference still belongs to it.
 _BEFORE, _AFTER = 14, 40
@@ -210,8 +220,10 @@ def cited_pages(note_text: str) -> Set[int]:
         for match in _PAGE.finditer(window):
             first = int(match.group(1))
             last = int(match.group(2)) if match.group(2) else first
-            if last < first or last - first > 50:
+            if last < first:
                 last = first
+            if last - first > MAX_CITED_RANGE:
+                continue  # 「已讀 p.1–31」 acknowledges, it does not cite
             pages.update(range(first, last + 1))
     return pages
 
@@ -291,7 +303,9 @@ def excerpt(text: str, width: int = 60) -> str:
 
 
 __all__ = [
+    "ACK_FORM",
     "CITATION_FORM",
+    "MAX_CITED_RANGE",
     "COVERAGE_THRESHOLD",
     "HandoutNotes",
     "INSTALL_HINT",

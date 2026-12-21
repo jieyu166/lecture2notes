@@ -160,6 +160,8 @@ def test_an_explicit_handout_wins_even_when_missing(tmp_path):
     ("p.10 備註稱 ARM 為另一回事。", {10}),
     ("講義備註 p.11–13 合起來看。", {11, 12, 13}),
     ("講義 p.5 寫的是投影片本身。", set()),  # no 「備註」: a slide citation
+    ("備註欄位：step 3、group 2。", set()),  # a letter before the p is no page
+    ("講義備註已讀（p.1–31），無需補充。", set()),  # a blanket range cites nothing
 ])
 def test_cited_pages_reads_the_forms_writers_use(text, pages):
     assert handout_mod.cited_pages(text) == pages
@@ -291,6 +293,22 @@ def test_check_note_is_quiet_once_a_page_is_cited(lecture):
     report = check.check_note_stage(json_path, note_path)
     assert _handout_findings(report) == []
     assert report.metrics["handout_note_pages_cited"] == 1
+
+
+def test_an_acknowledgement_line_clears_the_warning_without_citing_pages(lecture):
+    json_path, note_path = lecture
+    _append(note_path, "- 講義備註已讀（p.1–3），無需補充")
+    report = check.check_note_stage(json_path, note_path)
+    assert _handout_findings(report) == []
+    assert report.metrics["handout_note_pages_cited"] == 2  # p.1–3 is narrow
+
+
+def test_a_wide_acknowledgement_counts_no_cited_page(lecture):
+    json_path, note_path = lecture
+    _append(note_path, "- 講義備註已讀（p.1–31），無需補充")
+    report = check.check_note_stage(json_path, note_path)
+    assert _handout_findings(report) == []
+    assert report.metrics["handout_note_pages_cited"] == 0
 
 
 def test_check_note_ignores_a_lecture_without_a_handout(lecture):
