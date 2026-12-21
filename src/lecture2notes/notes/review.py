@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, List, Mapping, Optional, Sequence, Tuple
 
 from lecture2notes.acceptance import check
-from lecture2notes.notes import guideline, render
+from lecture2notes.notes import guideline, handout as handout_mod, render
 
 #: How many 「」 quotations the bundle samples at least (all of them when
 #: fewer exist). The independent check this mirrors asked for eight figure
@@ -201,8 +201,13 @@ def review_prompt(
     note_text: str,
     profile: str,
     transcript_path: Optional[Path] = None,
+    handout_notes: Optional[Any] = None,
 ) -> str:
-    """The independent reviewer's brief for one note, as one block of text."""
+    """The independent reviewer's brief for one note, as one block of text.
+
+    ``handout_notes`` (a :class:`handout.HandoutNotes`) adds the handout's
+    speaker notes in full and the pages the note shows no sign of using.
+    """
     json_path = Path(json_path)
     note_path = Path(note_path)
     transcript = Path(transcript_path) if transcript_path else json_path.with_name(
@@ -224,7 +229,7 @@ def review_prompt(
         "1. 筆記（只讀）: %s" % note_path,
         "2. 逐字稿: %s%s" % (transcript, "" if transcript.is_file() else "（找不到）"),
         "3. 正式 JSON: %s" % json_path,
-        "4. 官方講義（若有，優先序高於逐字稿）",
+        guideline.handout_line(handout_notes, "優先序高於逐字稿"),
         "",
         "先跑一次機器驗收，它抓得到的不必你重抓：",
         "",
@@ -259,6 +264,10 @@ def review_prompt(
     hits = context_hits(lines, data, profile, transcript)
     parts.extend(hits or ["- （無）"])
 
+    if handout_notes is not None and (handout_notes.notes or handout_notes.problem):
+        parts.extend(["", *handout_candidates(note_text, handout_notes)])
+        parts.extend(["", *handout_mod.prompt_block(handout_notes)])
+
     parts.extend(["", "## 回報格式", ""])
     parts.extend("- %s" % item for item in REPORT_FORMAT)
     parts.extend([
@@ -271,6 +280,29 @@ def review_prompt(
     return "\n".join(parts) + "\n"
 
 
+def handout_candidates(note_text: str, found: Any) -> List[str]:
+    """Speaker-note pages the note neither cites nor visibly draws on.
+
+    A rough lexical signal (see :func:`handout.coverage`), so it is a list to
+    check, not a list of errors: a page whose note only restates the slide is
+    rightly left out of the note.
+    """
+    out = ["### 講義簡報者備註：筆記沒標出處、用詞也看不出用過的頁（逐頁判斷該不該補）", ""]
+    if found.problem:
+        out.append("- （備註沒讀到：%s）" % found.problem)
+        return out
+    missing = handout_mod.uncovered_notes(note_text, found.notes)
+    for note, score in missing:
+        out.append("- %s 重合 %s | %s" % (
+            handout_mod.label(note),
+            "—" if score is None else "%d%%" % round(score * 100),
+            handout_mod.excerpt(note.text),
+        ))
+    if not missing:
+        out.append("- （每頁備註都有出處或用詞重合；仍要抽查數字與條件有沒有寫對）")
+    return out
+
+
 __all__ = [
     "EXCERPT_CHARS",
     "NUMBER_LIMIT",
@@ -278,6 +310,7 @@ __all__ = [
     "REPORT_FORMAT",
     "context_hits",
     "decade_candidates",
+    "handout_candidates",
     "number_candidates",
     "quotation_sample",
     "review_prompt",

@@ -48,6 +48,7 @@ INSTALL_HINTS: Dict[str, str] = {
     "ctranslate2": "pip install lecture2notes[breeze]",
     "scenedetect": "pip install lecture2notes[scene]",
     "pillow": "pip install Pillow",
+    "pymupdf": "pip install lecture2notes[handout]",
     "opencc": "pip install opencc-python-reimplemented",
     "whisper_cpp": "build whisper.cpp and pass --whisper-cpp-bin <path to main.exe>",
     "ct2_model": "l2n convert-model --out <dir>",

@@ -51,6 +51,7 @@ l2n --help
 pip install "lecture2notes[breeze]"    # 預設引擎
 pip install "lecture2notes[qwen]"      # Qwen3-ASR
 pip install "lecture2notes[scene]"     # PySceneDetect 抓圖
+pip install "lecture2notes[handout]"   # 讀講義 PDF 的簡報者備註（PyMuPDF）
 ```
 
 | Extra | 用途 | 備註 |
@@ -59,7 +60,8 @@ pip install "lecture2notes[scene]"     # PySceneDetect 抓圖
 | `qwen` | Qwen3-ASR 本機推論 | 開源權重；時間戳需另載 forced aligner，見引擎相容表 |
 | `whispercpp` | whisper.cpp | 無 pip 相依，需自備編譯好的二進位並以 `--whisper-cpp-bin` 指定 |
 | `scene` | PySceneDetect 場景偵測抓圖 | 未安裝時退回 ffmpeg scene filter |
-| `dev` | pytest / pytest-cov | 開發與測試 |
+| `handout` | PyMuPDF，讀講義 PDF 每頁的簡報者備註 | PyMuPDF 為 AGPL-3.0，不隨本套件散布；講義有 PDF 卻沒裝時 `check note` 與提示詞會警告，不會靜默略過 |
+| `dev` | pytest / pytest-cov / Pillow / PyMuPDF | 開發與測試 |
 
 ## 快速開始
 
@@ -627,7 +629,7 @@ l2n hub ./course-folder --subdirs --output index.html
   stem 為 `2016-1 …` 到 `2016-11 …` 的 11 場，舊版首頁排成 1、10、11、2、…、9。
 - 更正 v0.3.6 說明：直接掃描 VFR 影片時，換頁時間是比瀏覽器「早」7–11 秒，不是「晚」。
 
-### v0.3.8（本版）
+### v0.3.8
 
 - **`l2n frames --range START-END`：只補抓指定時段**（可重複，例如 `--range 56:00-58:30`）。
   既有影格與 manifest 全部保留，同名檔案不覆寫也不刪除，JSON 已挑好的 `frame` 不動，
@@ -638,6 +640,22 @@ l2n hub ./course-folder --subdirs --output index.html
   提醒先複製到本機；經 SMB 解碼大檔曾在隨機位置出現 ffmpeg `partial file` 而中斷。
 - **scene 抓圖過少時建議改用 interval**：20 分鐘以上的講座平均每 10 分鐘不到 1 張時，
   印出 `[warn]` 建議 `--mode interval --every 30`（低對比投影片常被漏抓）。
+
+### v0.3.9（本版）
+
+- **讀出講義 PDF 的簡報者備註**：PowerPoint 匯出 PDF 時，講者備註存成每頁的 text annotation
+  （標題「簡報者備註」），pdftotext 讀不到，筆記因此整批漏收。實例：一門 8 講的課有 5 份講義
+  帶備註，其中一則修正了投影片的說法（4% 對 24% 是最後被診斷為 Stage II–III 的比例，
+  不是進展成 Stage II–III）。講義預設是同名 `<stem>.pdf`，`--handout` 可另指。
+  - `l2n render --expand-prompt` 與 `l2n review-prompt` 寫出講義路徑，並逐頁全文列出備註
+    （`p.N〔簡報者備註〕…`），要求用到時標出處「講義備註 p.N」。
+  - `l2n review-prompt` 另列「筆記沒標出處、用詞也看不出用過」的備註頁，給驗收者逐頁判斷。
+  - `l2n check note`（含 `check --all`）：講義有備註、筆記卻完全沒引用時發 `warn handout_notes`；
+    另印 `handout_note_pages`／`handout_note_pages_cited` 兩個計數。只是警告，不擋交付：
+    重述投影片的備註本來就不必寫進筆記。
+  - `l2n bilingual` 的術語表也收備註裡的術語。
+  - 需要 PyMuPDF（`pip install "lecture2notes[handout]"`）。講義是 PDF 卻沒裝時，check 與提示詞
+    都會明說「備註沒讀到」，不當作沒有備註。
 
 ## 開發與測試
 

@@ -172,7 +172,18 @@ def handout_text(handout: Optional[Path]) -> Tuple[str, str]:
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return "", "%s: pdftotext failed (%s)" % (handout.name, exc)
-    return done.stdout.decode("utf-8", "replace"), "read %s" % handout.name
+    text = done.stdout.decode("utf-8", "replace")
+    # Speaker notes are PDF annotations, not page text: pdftotext never sees
+    # them, and their terms belong in the glossary as much as the slides' do.
+    from lecture2notes.notes import handout as handout_mod
+
+    found = handout_mod.read_speaker_notes(handout)
+    if found.problem:
+        return text, "read %s; %s" % (handout.name, found.problem)
+    if found.notes:
+        return (text + "\n\n" + handout_mod.notes_text(found),
+                "read %s (+ speaker notes on %d pages)" % (handout.name, len(found.pages)))
+    return text, "read %s" % handout.name
 
 
 def _terms(text: str) -> Counter:

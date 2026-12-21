@@ -63,7 +63,7 @@ l2n check json <stem>.json
 - `export` 以 cue 為單位分批（`--batch-size`，預設 120），每批附上一批結尾 3 句當上下文；
   與前一句完全相同的 cue 標 `same_as`，不用翻。原文語言取 JSON 的 `source.subtitle.lang`，
   沒有就必須給 `--lang`。
-- 術語表來自同名講義（`--handout`，PDF 需要 `pdftotext`）與 profile 的錯字對照表：
+- 術語表來自同名講義（`--handout`，PDF 需要 `pdftotext`；裝了 PyMuPDF 時連簡報者備註一起收）與 profile 的錯字對照表：
   講義與字幕都出現的術語照寫英文；字幕裡長得像講義術語的字列為疑似誤聽。
 - `merge` 只在**每個 cue 剛好一句譯文、字幕自匯出後沒改過、寫出的檔案重新解析後
   cue 數與時間碼完全相同**時才寫檔；任何一項不符就列出問題、什麼都不寫。
