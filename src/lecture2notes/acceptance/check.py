@@ -30,7 +30,7 @@ from urllib.parse import unquote
 from lecture2notes import _out
 from lecture2notes.engines.base import SRT_TIME
 from lecture2notes.frames.manifest import read_manifest, sha256_file
-from lecture2notes.notes import guideline, render, rules
+from lecture2notes.notes import guideline, handout as handout_mod, render, rules
 from lecture2notes.profiles import loader
 from lecture2notes.schema.model import (
     AI_DRAFT_MARK,
@@ -1166,8 +1166,13 @@ def check_note_stage(
     transcript: Optional[Path] = None,
     style: Optional[str] = None,
     profile: Optional[str] = None,
+    handout: Optional[Path] = None,
 ) -> StageReport:
-    """`l2n check note`: rules R1 to R14 of the note-writing guideline."""
+    """`l2n check note`: rules R1 to R14 of the note-writing guideline.
+
+    Plus one check outside the numbered rules: a handout PDF with speaker
+    notes (``handout``, default ``<stem>.pdf``) that the note never cites.
+    """
     json_path = Path(json_path)
     note_path = Path(note_path)
     report = StageReport("note", note_path.name)
@@ -1243,8 +1248,53 @@ def check_note_stage(
     if problem:
         report.add("warn", "reader", "outputs.toml", problem)
     _rule_glossary(lines, regions, effective_profile, note_path, report)
+    _rule_handout_notes(text, json_path, handout, report)
     report.measure("ai_draft_remaining", count_ai_drafts(lines))
     return report
+
+
+def _rule_handout_notes(
+    text: str, json_path: Path, handout: Optional[Path], report: StageReport
+) -> None:
+    """Speaker notes in the handout PDF that the note never cites.
+
+    PowerPoint stores presenter notes as PDF text annotations, which no text
+    extractor reads, so a note written from such a handout used to lose them
+    without anyone noticing. This is a warning, never an error: it can tell
+    that the note names no speaker note at all, not whether one page's note
+    was used well -- ``review-prompt`` lists those pages for a human.
+
+    A handout that exists but could not be read (PyMuPDF missing, broken PDF)
+    is a warning too: "not checked" must not look like "nothing to check".
+    """
+    path = handout_mod.resolve_handout(json_path, handout)
+    if path is None:
+        return
+    found = handout_mod.read_speaker_notes(path)
+    if found.problem:
+        report.add("warn", "handout_notes", path.name, found.problem)
+        return
+    if not found.notes:
+        return
+    pages = found.pages
+    cited = handout_mod.cited_pages(text) & set(pages)
+    report.measure("handout_note_pages", len(pages))
+    report.measure("handout_note_pages_cited", len(cited))
+    if cited or handout_mod.mentions_notes(text):
+        return
+    report.add(
+        "warn", "handout_notes", path.name,
+        "the handout has speaker notes on %d page(s) (%s) and the note never "
+        "cites them; read them (l2n review-prompt lists them) and cite what you "
+        "use as 「%s」" % (
+            len(pages), _page_list(pages), handout_mod.CITATION_FORM,
+        ),
+    )
+
+
+def _page_list(pages: Sequence[int], limit: int = 12) -> str:
+    shown = ", ".join("p.%d" % page for page in pages[:limit])
+    return shown + (", …" if len(pages) > limit else "")
 
 
 def comparable_body(lines: Sequence[str]) -> str:
@@ -2338,7 +2388,8 @@ def stage_targets(target: Path) -> Dict[str, Path]:
 
 
 def check_all(
-    target: Path, style: Optional[str] = None, profile: Optional[str] = None
+    target: Path, style: Optional[str] = None, profile: Optional[str] = None,
+    handout: Optional[Path] = None,
 ) -> List[StageReport]:
     """Run every stage check whose target exists, in pipeline order."""
     targets = stage_targets(target)
@@ -2359,6 +2410,7 @@ def check_all(
                 ),
                 style=style,
                 profile=profile,
+                handout=handout,
             ))
     return reports
 

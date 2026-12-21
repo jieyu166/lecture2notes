@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from lecture2notes import resources
+from lecture2notes.notes import handout as handout_mod
 
 #: Bump this whenever a rule changes meaning. `l2n check note` prints it, so a
 #: report always says which edition of the rules produced it.
@@ -333,6 +334,15 @@ def mandatory_headings() -> List[str]:
     return [heading for heading, _ in MANDATORY_SECTIONS]
 
 
+def handout_line(found: Optional[Any], why: str) -> str:
+    """The brief's "4. 官方講義" line, naming the file when there is one."""
+    path = getattr(found, "path", None)
+    if path is None:
+        return "4. 官方講義（若有，%s）" % why
+    note = "（含簡報者備註，見下方）" if getattr(found, "notes", None) else ""
+    return "4. 官方講義: %s%s（%s）" % (path, note, why)
+
+
 def expand_prompt(
     json_path: Path,
     note_path: Optional[Path] = None,
@@ -342,6 +352,7 @@ def expand_prompt(
     reader: str = "self",
     verify_citations: bool = False,
     record_handout: bool = False,
+    handout_notes: Optional[Any] = None,
 ) -> str:
     """The instruction bundle an agent needs to expand one skeleton.
 
@@ -379,12 +390,18 @@ def expand_prompt(
         "1. 骨架筆記（就地改寫這一份）: %s" % note,
         "2. 逐字稿: %s" % transcript,
         "3. 正式 JSON: %s" % json_path,
-        "4. 官方講義（若有，請一併讀入；講義優先序高於逐字稿）",
+        handout_line(handout_notes, "請一併讀入；講義優先序高於逐字稿"),
         "",
+    ]
+    # Quoted in full: the speaker notes are not page text, so a writer who
+    # only runs pdftotext on the handout never sees them.
+    if handout_notes is not None:
+        parts.extend(handout_mod.prompt_block(handout_notes))
+    parts.extend([
         "## 撰寫規範",
         "",
         "規範文件: %s" % (document if document else GUIDELINE_DOC),
-    ]
+    ])
     rules = must_follow_text(document)
     if rules:
         parts.extend(["", rules.rstrip()])

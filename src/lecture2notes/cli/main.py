@@ -577,11 +577,13 @@ def cmd_render(args: argparse.Namespace) -> int:
     note_path = path.with_name(path.stem + ".v4.md")
 
     if getattr(args, "expand_prompt", False):
+        found = _handout_notes(path, args)
         _out.line(guideline.expand_prompt(
             path, note_path, style=style,
             reader=loader.note_reader(profile),
             verify_citations=loader.verify_citations(profile),
             record_handout=loader.record_handout(profile),
+            handout_notes=found,
         ))
         return exit_codes.OK
 
@@ -664,6 +666,28 @@ def cmd_render(args: argparse.Namespace) -> int:
         note_path, style, profile, ", timecode links" if base else ""
     ))
     return exit_codes.OK
+
+
+def _handout_arg(args: argparse.Namespace) -> Optional[Path]:
+    value = getattr(args, "handout", None)
+    return Path(value) if value else None
+
+
+def _handout_notes(anchor: Path, args: argparse.Namespace):
+    """The lecture's handout and its speaker notes, for a prompt.
+
+    A handout that could not be read is said twice: inside the prompt, for
+    the model that reads it, and as a ``[warn]`` line, for the person who ran
+    the command and may never read the prompt itself.
+    """
+    from lecture2notes.notes import handout as handout_mod
+
+    found = handout_mod.read_speaker_notes(
+        handout_mod.resolve_handout(anchor, _handout_arg(args))
+    )
+    if found.problem:
+        _out.say("warn", found.problem)
+    return found
 
 
 def _emit_plan(stage: str, planned) -> int:
@@ -1064,7 +1088,8 @@ def _check_note(args: argparse.Namespace) -> int:
         path.stem + ".v4.md"
     )
     report = check.check_note_stage(
-        path, note, style=getattr(args, "style", None)
+        path, note, style=getattr(args, "style", None),
+        handout=_handout_arg(args),
     )
     _out.line(guideline.VERSION_LINE)
     report.emit()
@@ -1086,7 +1111,9 @@ def _check_all(args: argparse.Namespace) -> int:
         _out.error("check --all needs a stem")
         return exit_codes.ERROR
     base = check.stem_path(Path(stem))
-    reports = check.check_all(base, style=getattr(args, "style", None))
+    reports = check.check_all(
+        base, style=getattr(args, "style", None), handout=_handout_arg(args)
+    )
     if not reports:
         _out.error("check --all：找不到任何階段產物 %s" % base.name)
         return exit_codes.ERROR
@@ -1153,6 +1180,7 @@ def cmd_review_prompt(args: argparse.Namespace) -> int:
         path, note_path, data,
         note_path.read_text(encoding="utf-8", errors="replace"),
         profile,
+        handout_notes=_handout_notes(path, args),
     ))
     return exit_codes.OK
 
@@ -1618,6 +1646,11 @@ def cmd_install_skill(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------
 # parser
 # --------------------------------------------------------------------------
+HANDOUT_HELP = (
+    "講義 PDF（預設同名 <stem>.pdf）；讀出每頁的簡報者備註（PDF text annotation），需要 PyMuPDF"
+)
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = _common_parser()
     parser = argparse.ArgumentParser(
@@ -1888,6 +1921,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--expand-prompt", action="store_true", help="印出 LLM 擴寫指令包後結束"
     )
+    p.add_argument("--handout", default=None, help=HANDOUT_HELP)
     p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("viewer", parents=[common], help="產出三層同步 viewer HTML")
@@ -1956,6 +1990,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="check note 的風格；faithful 才檢查 R6（預設取 profile）",
     )
+    p.add_argument("--handout", default=None, help=HANDOUT_HELP)
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser(
@@ -1967,6 +2002,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--note", default=None, help="要驗收的筆記路徑（預設 <stem>.v4.md）"
     )
+    p.add_argument("--handout", default=None, help=HANDOUT_HELP)
     p.set_defaults(func=cmd_review_prompt)
 
     p = sub.add_parser("migrate", parents=[common], help="把舊版 JSON 原地升級為 schema v2")

@@ -103,6 +103,8 @@ l2n ocr <frames 資料夾>       # 只有在同層剛好一場講座時才可用
 官方講義 > 你用眼睛看過的影格 > ASR 逐字稿 > OCR 文字。
 
 有官方講義（PDF／PPT）時，它就是主力來源，影格只用來對齊時間點。
+PDF 講義每頁的**簡報者備註**（PowerPoint 存成 text annotation，`pdftotext` 讀不到）也算講義來源；
+`render --expand-prompt` 與 `review-prompt` 會逐頁列出，引用寫「講義備註 p.N」，細節見 note-writing.md。
 
 ## 骨架筆記
 
